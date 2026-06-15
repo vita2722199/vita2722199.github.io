@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>接水果 - 兒童遊戲樂園</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .container {
+    text-align: center;
+    background: rgba(255,255,255,0.85);
+    border-radius: 30px;
+    padding: 25px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+    max-width: 500px;
+    width: 100%;
+  }
+  h1 { font-size: 2rem; color: #555; margin-bottom: 5px; }
+  .info-bar {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin: 15px 0;
+    font-size: 1.1rem;
+    color: #666;
+    flex-wrap: wrap;
+  }
+  .info-bar .stat { background: #f0f0f0; padding: 5px 18px; border-radius: 20px; }
+  .info-bar .stat span { font-weight: bold; color: #3498db; }
+  #restartBtn {
+    background: #3498db;
+    color: #fff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.3s;
+    margin: 10px 0;
+  }
+  #restartBtn:hover { background: #2980b9; }
+  #exitBtn {
+    background: #95a5a6;
+    color: #fff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  #exitBtn:hover { background: #7f8c8d; }
+  .game-area {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    background: linear-gradient(180deg, #87CEEB 0%, #90EE90 80%, #228B22 100%);
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 10px 0;
+    cursor: pointer;
+  }
+  .basket {
+    position: absolute;
+    bottom: 10px;
+    width: 80px;
+    height: 50px;
+    font-size: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: left 0.05s;
+    user-select: none;
+    z-index: 10;
+  }
+  .fruit {
+    position: absolute;
+    font-size: 2rem;
+    user-select: none;
+    transition: top 0.05s;
+    z-index: 5;
+  }
+  .hearts {
+    font-size: 1.5rem;
+    letter-spacing: 3px;
+  }
+  .message {
+    font-size: 1.3rem;
+    color: #3498db;
+    font-weight: bold;
+    min-height: 2rem;
+    margin-top: 5px;
+  }
+  .buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #musicBtn {
+    background: #95a5a6;
+    color: #fff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  #musicBtn:hover { background: #7f8c8d; }
+  .controls-hint {
+    color: #999;
+    font-size: 0.85rem;
+    margin-top: 5px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🧺 接水果</h1>
+  <p style="color:#888;">移動籃子接住掉下來的水果！</p>
+  <div class="info-bar">
+    <div class="stat">🏆 得分：<span id="score">0</span></div>
+    <div class="stat hearts" id="livesDisplay">❤️❤️❤️</div>
+  </div>
+  <div class="game-area" id="gameArea">
+    <div class="basket" id="basket">🧺</div>
+  </div>
+  <div class="buttons">
+    <button id="restartBtn">🔄 重新開始</button>
+    <button id="exitBtn">🚪 離開</button>
+    <button id="musicBtn" onclick="toggleMusic()">🔊 音樂</button>
+  </div>
+  <div class="controls-hint">← → 方向鍵 或 滑鼠移動</div>
+  <div class="message" id="message"></div>
+</div>
+<script>
+  const gameArea = document.getElementById('gameArea');
+  const basket = document.getElementById('basket');
+  const scoreEl = document.getElementById('score');
+  const livesDisplay = document.getElementById('livesDisplay');
+  const messageEl = document.getElementById('message');
+
+  const fruits = ['🍎','🍊','🍋','🍇','🍓','🍑','🍒','🍌','🍉','🥝'];
+
+  let score = 0;
+  let lives = 3;
+  let basketX = 50;
+  let gameRunning = false;
+  let spawnTimer = null;
+  let gameLoopId = null;
+  let fruitItems = [];
+  let speed = 1.5;
+  const areaRect = { w: 0, h: 0 };
+
+  function updateRects() {
+    areaRect.w = gameArea.clientWidth;
+    areaRect.h = gameArea.clientHeight;
+  }
+
+  function initGame() {
+    updateRects();
+    clearInterval(spawnTimer);
+    cancelAnimationFrame(gameLoopId);
+    gameRunning = false;
+    fruitItems.forEach(f => { if (f.el.parentNode) f.el.remove(); });
+    fruitItems = [];
+    score = 0;
+    lives = 3;
+    speed = 1.5;
+    scoreEl.textContent = '0';
+    livesDisplay.textContent = '❤️❤️❤️';
+    messageEl.textContent = '';
+    basketX = 50;
+    render();
+    startGame();
+  }
+
+  function startGame() {
+    gameRunning = true;
+    spawnTimer = setInterval(spawnFruit, 800);
+    gameLoop();
+  }
+
+  function spawnFruit() {
+    if (!gameRunning) return;
+    const x = Math.random() * 90 + 5;
+    const fruit = document.createElement('div');
+    fruit.className = 'fruit';
+    fruit.textContent = fruits[Math.floor(Math.random() * fruits.length)];
+    fruit.style.left = x + '%';
+    fruit.style.top = '-10%';
+    gameArea.appendChild(fruit);
+    fruitItems.push({ el: fruit, x, y: -10 });
+  }
+
+  function gameLoop() {
+    if (!gameRunning) return;
+    updateRects();
+    const basketCenter = (basketX / 100) * areaRect.w;
+    const basketLeftPx = basketCenter - 40;
+    const basketRightPx = basketCenter + 40;
+
+    for (let i = fruitItems.length - 1; i >= 0; i--) {
+      const f = fruitItems[i];
+      f.y += speed * (100 / areaRect.h);
+      f.el.style.top = f.y + '%';
+
+      if (f.y > 105) {
+        f.el.remove();
+        fruitItems.splice(i, 1);
+        lives--;
+        updateLives();
+        if (lives <= 0) endGame();
+        continue;
+      }
+
+      const fLeftPx = (f.x / 100) * areaRect.w;
+      const fRightPx = fLeftPx + 28;
+      const fTopPx = (f.y / 100) * areaRect.h;
+      const fBottomPx = fTopPx + 28;
+
+      if (fBottomPx >= areaRect.h - 55 && fRightPx > basketLeftPx + 8 && fLeftPx < basketRightPx - 8) {
+        f.el.remove();
+        fruitItems.splice(i, 1);
+        score++;
+        scoreEl.textContent = score;
+        playCatch();
+        speed = 1.5 + Math.min(score * 0.08, 3);
+      }
+    }
+
+    gameLoopId = requestAnimationFrame(gameLoop);
+  }
+
+  function updateLives() {
+    const h = '❤️'.repeat(Math.max(0, lives));
+    const e = '🖤'.repeat(Math.max(0, 3 - lives));
+    livesDisplay.textContent = h + e;
+  }
+
+  function endGame() {
+    gameRunning = false;
+    clearInterval(spawnTimer);
+    cancelAnimationFrame(gameLoopId);
+    fruitItems.forEach(f => { if (f.el.parentNode) f.el.remove(); });
+    fruitItems = [];
+    if (score >= 20) {
+      messageEl.textContent = '🏆 太厲害了！你是接水果大王！';
+    } else if (score >= 10) {
+      messageEl.textContent = '👏 好棒！再接再厲！';
+    } else {
+      messageEl.textContent = '💪 加油！再試一次吧！';
+    }
+  }
+
+  function render() {
+    basket.style.left = `calc(${basketX}% - 40px)`;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!gameRunning) return;
+    if (e.key === 'ArrowLeft') { basketX = Math.max(0, basketX - 4); render(); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { basketX = Math.min(100, basketX + 4); render(); e.preventDefault(); }
+  });
+
+  gameArea.addEventListener('mousemove', (e) => {
+    if (!gameRunning) return;
+    const rect = gameArea.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    basketX = Math.max(0, Math.min(100, pct));
+    render();
+  });
+
+  gameArea.addEventListener('touchmove', (e) => {
+    if (!gameRunning) return;
+    const rect = gameArea.getBoundingClientRect();
+    const touch = e.touches[0];
+    const pct = ((touch.clientX - rect.left) / rect.width) * 100;
+    basketX = Math.max(0, Math.min(100, pct));
+    render();
+  }, { passive: true });
+
+  window.addEventListener('resize', updateRects);
+  document.getElementById('restartBtn').addEventListener('click', initGame);
+  document.getElementById('exitBtn').addEventListener('click', () => { location.href = 'index.html'; });
+  initGame();
+
+(function(){
+  const N = {C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880,B5:987.77,C6:1046.5};
+  const MELODY = [[N.E4,.5],[N.G4,.5],[N.C5,.5],[N.G4,.5],[N.E4,.5],[N.G4,.5],[N.C5,.5],[N.G4,.5]];
+  const BPM = 90;
+  let c = null, playing = false, muted = false, tid = null;
+  function loop() {
+    if (!playing || muted || !c) return;
+    const b = 60/BPM;
+    let t = c.currentTime + 0.05;
+    MELODY.forEach(([f,bt]) => {
+      if (f) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.07, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + b*bt*0.9);
+        o.connect(g); g.connect(c.destination);
+        o.start(t); o.stop(t + b*bt);
+      }
+      t += b*bt;
+    });
+    tid = setTimeout(loop, (t - c.currentTime)*1000 - 50);
+  }
+  function startMusic() {
+    if (!c) c = new (window.AudioContext||window.webkitAudioContext)();
+    if (c.state === 'suspended') c.resume();
+    playing = true;
+    if (!muted) loop();
+    document.getElementById('musicBtn').textContent = '🔊 音樂';
+  }
+  window.toggleMusic = function() {
+    if (!c) c = new (window.AudioContext||window.webkitAudioContext)();
+    muted = !muted;
+    document.getElementById('musicBtn').textContent = muted ? '🔇 音樂' : '🔊 音樂';
+    if (muted) { clearTimeout(tid); } else { playing = true; loop(); }
+  };
+  window.playCatch = function() {
+    if (!c || muted) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(523.25, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1046.5, c.currentTime + 0.15);
+    g.gain.setValueAtTime(0.1, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.25);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + 0.25);
+  };
+  document.addEventListener('click', startMusic, { once: true });
+  document.addEventListener('touchstart', startMusic, { once: true });
+  startMusic();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>兒童遊戲樂園</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .container { text-align: center; padding: 40px; }
+  h1 {
+    font-size: 3rem;
+    color: #fff;
+    text-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+    margin-bottom: 10px;
+  }
+  .subtitle {
+    font-size: 1.2rem;
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 40px;
+  }
+  .games {
+    display: flex;
+    gap: 30px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 30px;
+    width: 250px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    transition: transform 0.3s, box-shadow 0.3s;
+    cursor: pointer;
+    text-decoration: none;
+    color: #333;
+  }
+  .card:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .card .icon { font-size: 4rem; margin-bottom: 15px; }
+  .card h2 { font-size: 1.5rem; margin-bottom: 10px; color: #444; }
+  .card p { font-size: 0.9rem; color: #888; line-height: 1.5; }
+  #musicBtn {
+    background: rgba(255,255,255,0.2);
+    border: 2px solid rgba(255,255,255,0.4);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background 0.3s;
+    margin-bottom: 30px;
+  }
+  #musicBtn:hover { background: rgba(255,255,255,0.3); }
+  .info {
+    font-size: 1rem;
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 30px;
+  }
+  .info span { margin: 0 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎮 兒童遊戲樂園</h1>
+  <p class="subtitle">選一個遊戲來玩吧！</p>
+  <button id="musicBtn" onclick="toggleMusic()">🔊 音樂</button>
+  <div class="info"><span>班級：幼保三丙</span><span>學號：81410308</span></div>
+  <div class="games">
+    <a href="memory.html" class="card">
+      <div class="icon">🧠</div>
+      <h2>記憶翻牌</h2>
+      <p>翻開卡片，找到相同的圖案配對！考驗你的記憶力。</p>
+    </a>
+    <a href="whack.html" class="card">
+      <div class="icon">🔨</div>
+      <h2>打地鼠</h2>
+      <p>地鼠跑出來了！快用鎚子打牠們，看看你能得幾分！</p>
+    </a>
+    <a href="catch.html" class="card">
+      <div class="icon">🧺</div>
+      <h2>接水果</h2>
+      <p>水果從天上掉下來了！移動籃子接住它們吧！</p>
+    </a>
+    <a href="學習心得.html" class="card" style="border:3px solid #f1c40f;">
+      <div class="icon">📖</div>
+      <h2>課堂學習心得</h2>
+      <p>網際網路與AI應用課堂學習心得</p>
+    </a>
+  </div>
+</div>
+<script>
+(function(){
+  const N = {C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880,B5:987.77,C6:1046.5};
+  const MELODY = [[N.C4,.5],[N.E4,.5],[N.G4,.5],[N.C5,.5],[N.E5,.5],[N.G5,.5],[N.C6,1],[N.G5,.5],[N.E5,.5],[N.C5,.5],[N.G4,.5],[N.E4,.5],[N.C4,1.5]];
+  const BPM = 80;
+  let c = null, playing = false, muted = false, tid = null;
+  function loop() {
+    if (!playing || muted || !c) return;
+    const b = 60/BPM;
+    let t = c.currentTime + 0.05;
+    MELODY.forEach(([f,bt]) => {
+      if (f) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.07, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + b*bt*0.9);
+        o.connect(g); g.connect(c.destination);
+        o.start(t); o.stop(t + b*bt);
+      }
+      t += b*bt;
+    });
+    tid = setTimeout(loop, (t - c.currentTime)*1000 - 50);
+  }
+  function startMusic() {
+    if (!c) c = new (window.AudioContext||window.webkitAudioContext)();
+    if (c.state === 'suspended') { c.resume(); }
+    playing = true;
+    if (!muted) loop();
+    document.getElementById('musicBtn').textContent = '🔊 音樂';
+  }
+  window.toggleMusic = function() {
+    if (!c) c = new (window.AudioContext||window.webkitAudioContext)();
+    muted = !muted;
+    document.getElementById('musicBtn').textContent = muted ? '🔇 音樂' : '🔊 音樂';
+    if (muted) { clearTimeout(tid); } else { playing = true; loop(); }
+  };
+  document.addEventListener('click', startMusic, { once: true });
+  document.addEventListener('touchstart', startMusic, { once: true });
+  // Attempt immediate start (may be blocked by browser autoplay policy)
+  startMusic();
+})();
+</script>
+</body>
+</html>
